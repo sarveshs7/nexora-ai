@@ -394,6 +394,10 @@ const server = http.createServer(async (req, res) => {
     return handleChat(req, res);
   }
 
+  if (req.method === "POST" && url.pathname === "/api/chat-stream") {
+    return handleChatStream(req, res);
+  }
+
   if (req.method === "POST" && url.pathname === "/api/business-chat") {
     return handleBusinessChat(req, res);
   }
