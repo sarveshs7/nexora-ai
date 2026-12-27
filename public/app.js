@@ -1,118 +1,32 @@
 const $ = id => document.getElementById(id);
 const messagesEl = $("messages"), promptEl = $("prompt"), welcomeEl = $("welcome");
-let history = [];
-let pendingImage = null;
-let busy = false;
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-}
-function addMessage(role, text, imageData) {
-  const row = document.createElement("div");
-  row.className = "message " + (role === "user" ? "user" : "assistant");
-  const safe = escapeHtml(text);
-  row.innerHTML = role === "user"
-    ? '<div class="bubble">' + (imageData ? '<img src="' + imageData + '" alt="Uploaded image">' : '') + safe + '</div>'
-    : '<div class="message-mark">N</div><div class="bubble">' + safe + '</div>';
-  messagesEl.appendChild(row);
-  row.scrollIntoView({ behavior: "smooth", block: "end" });
-  welcomeEl.style.display = "none";
-  return row;
-}
-function setBusy(value) {
-  busy = value;
-  $("sendBtn").disabled = value;
-  $("sendBtn").textContent = value ? "…" : "↑";
-}
-function newChat() {
-  history = [];
-  messagesEl.innerHTML = "";
-  welcomeEl.style.display = "";
-  pendingImage = null;
-  $("attachmentPreview").hidden = true;
-  promptEl.value = "";
-  promptEl.focus();
-}
-$("newChat").addEventListener("click", newChat);
-$("clearBtn").addEventListener("click", newChat);
-$("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
-document.querySelectorAll(".suggestion").forEach(btn => btn.addEventListener("click", () => {
-  promptEl.value = btn.dataset.prompt || "";
-  promptEl.focus();
-}));
-promptEl.addEventListener("input", () => {
-  promptEl.style.height = "auto";
-  promptEl.style.height = Math.min(promptEl.scrollHeight, 150) + "px";
-});
-$("imageInput").addEventListener("change", async event => {
-  const file = event.target.files && event.target.files[0];
-  if (!file) return;
-  if (!file.type.startsWith("image/")) return alert("Please choose an image.");
-  if (file.size > 7 * 1024 * 1024) return alert("Please choose an image under 7 MB.");
-  const dataUrl = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-  pendingImage = { mimeType: file.type, data: String(dataUrl).split(",")[1], preview: dataUrl };
-  $("attachmentPreview").hidden = false;
-  $("attachmentPreview").innerHTML = "Image ready: " + escapeHtml(file.name) + ' <button type="button" id="removeImage">Remove</button>';
-  $("removeImage").addEventListener("click", () => {
-    pendingImage = null;
-    $("attachmentPreview").hidden = true;
-    $("imageInput").value = "";
-  });
-});
-$("chatForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  const text = promptEl.value.trim();
-  if ((!text && !pendingImage) || busy) return;
-  const image = pendingImage;
-  const messageText = text || "Please describe this image.";
-  addMessage("user", messageText, image && image.preview);
-  history.push({ role: "user", text: messageText, ...(image ? { image: { mimeType: image.mimeType, data: image.data } } : {}) });
-  promptEl.value = "";
-  promptEl.style.height = "auto";
-  pendingImage = null;
-  $("attachmentPreview").hidden = true;
-  $("imageInput").value = "";
-  const thinking = addMessage("model", "Thinking…");
-  thinking.querySelector(".bubble").classList.add("typing");
-  setBusy(true);
-  try {
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history })
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Unable to get a response.");
-    thinking.querySelector(".bubble").textContent = result.answer;
-    thinking.querySelector(".bubble").classList.remove("typing");
-    history.push({ role: "model", text: result.answer });
-  } catch (error) {
-    thinking.querySelector(".bubble").textContent = "Sorry — " + error.message;
-    thinking.querySelector(".bubble").classList.remove("typing");
-  } finally {
-    setBusy(false);
-    promptEl.focus();
-  }
-});
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (SpeechRecognition) {
-  $("micBtn").addEventListener("click", () => {
-    const recognition = new SpeechRecognition();
-    recognition.lang = navigator.language || "en-US";
-    recognition.interimResults = false;
-    recognition.onresult = event => {
-      promptEl.value = (promptEl.value + " " + event.results[0][0].transcript).trim();
-      promptEl.dispatchEvent(new Event("input"));
-    };
-    recognition.onerror = () => alert("Voice input wasn't available. Please try typing.");
-    recognition.start();
-  });
-} else {
-  $("micBtn").addEventListener("click", () => alert("Voice input is not supported in this browser. You can still type your message."));
-}
-if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+const KEY = "nexora.conversations.v1";
+let chats = readChats(), activeId = chats[0]?.id || null, pendingImage = null, busy = false, recognition = null;
+function readChats(){try{const v=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(v)?v.filter(x=>x&&x.id&&Array.isArray(x.messages)):[]}catch{return[]}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(chats.slice(0,35).map(c=>({...c,messages:c.messages.slice(-50).map(m=>({role:m.role,text:m.text,at:m.at}))}))))}catch{toast("Device storage is full. Some older chats may not be saved.")}}
+function active(){return chats.find(c=>c.id===activeId)}
+function ensureChat(text){if(!active()){const c={id:crypto.randomUUID?.()||String(Date.now()),title:text.slice(0,38),messages:[],updatedAt:Date.now()};chats.unshift(c);activeId=c.id}return active()}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function format(s){return escapeHtml(s).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\n/g,"<br>")}
+function toast(s){let n=$("toast");if(!n){n=document.createElement("div");n.id="toast";n.className="toast";document.body.append(n)}n.textContent=s;n.classList.add("visible");clearTimeout(toast.t);toast.t=setTimeout(()=>n.classList.remove("visible"),3200)}
+function scrollDown(){$("chatArea").scrollTo({top:$("chatArea").scrollHeight,behavior:"smooth"})}
+function drawHistory(){const list=$("historyList");if(!list)return;list.innerHTML="";chats.slice(0,30).forEach(c=>{const b=document.createElement("button");b.className="history-item"+(c.id===activeId?" selected":"");b.textContent=c.title||"New chat";b.addEventListener("click",()=>{activeId=c.id;render();$("historyPanel").classList.remove("expanded");$("sidebar").classList.remove("open")});list.append(b)})}
+function addMessage(role,text,imageData){const row=document.createElement("div");row.className="message "+(role==="user"?"user":"assistant");if(role==="user"){const b=document.createElement("div");b.className="bubble";if(imageData){const im=document.createElement("img");im.src=imageData;im.alt="Attached image";b.append(im)}const span=document.createElement("span");span.innerHTML=format(text);b.append(span);row.append(b)}else{const mark=document.createElement("div");mark.className="message-mark";mark.textContent="N";const b=document.createElement("div");b.className="bubble";b.innerHTML=format(text);row.append(mark,b);if(text&&text!=="Thinking…"){const actions=document.createElement("div");actions.className="message-actions";const listen=document.createElement("button");listen.type="button";listen.textContent="▶ Listen";listen.addEventListener("click",()=>speak(text));actions.append(listen);row.append(actions)}}messagesEl.append(row);welcomeEl.style.display="none";return row}
+function render(){messagesEl.innerHTML="";const c=active();if(!c||!c.messages.length)welcomeEl.style.display="";else{welcomeEl.style.display="none";c.messages.forEach(m=>addMessage(m.role,m.text))}drawHistory();scrollDown()}
+function setBusy(v){busy=v;$("sendBtn").disabled=v;$("sendBtn").textContent=v?"…":"↑"}
+function speak(text){if(!("speechSynthesis"in window))return toast("Spoken responses aren't supported in this browser.");speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text.replace(/[*#`]/g,""));u.rate=1;speechSynthesis.speak(u)}
+function newChat(){activeId=null;messagesEl.innerHTML="";welcomeEl.style.display="";pendingImage=null;$("attachmentPreview").hidden=true;$("imageInput").value="";promptEl.value="";drawHistory();promptEl.focus()}
+function closeSidebar(){$("sidebar").classList.remove("open")}
+$("newChat").addEventListener("click",newChat);
+$("clearBtn").addEventListener("click",()=>{if(activeId)chats=chats.filter(c=>c.id!==activeId);persist();newChat()});
+$("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
+$("historyNav").addEventListener("click",()=>$("historyPanel").classList.toggle("expanded"));
+$("closeHistory").addEventListener("click",()=>$("historyPanel").classList.remove("expanded"));
+document.querySelectorAll(".suggestion").forEach(b=>b.addEventListener("click",()=>{promptEl.value=b.dataset.prompt||"";promptEl.focus()}));
+promptEl.addEventListener("input",()=>{promptEl.style.height="auto";promptEl.style.height=Math.min(promptEl.scrollHeight,150)+"px"});
+$("imageInput").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;if(!["image/jpeg","image/png","image/webp"].includes(f.type))return toast("Choose a JPG, PNG or WEBP image.");if(f.size>5*1024*1024)return toast("Please choose an image under 5 MB.");try{const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});pendingImage={mimeType:f.type,data:String(url).split(",")[1],preview:url};$("attachmentPreview").hidden=false;$("attachmentPreview").innerHTML="Image ready: "+escapeHtml(f.name)+' <button type="button" id="removeImage">Remove</button>';$("removeImage").onclick=()=>{pendingImage=null;$("attachmentPreview").hidden=true;$("imageInput").value=""}}catch{toast("Could not read that image.")}});
+$("chatForm").addEventListener("submit",async e=>{e.preventDefault();const text=promptEl.value.trim();if((!text&&!pendingImage)||busy)return;const img=pendingImage,body=text||"Please describe this image.",c=ensureChat(body);if(!c.messages.length)c.title=body.slice(0,38);c.messages.push({role:"user",text:body,at:Date.now()});c.updatedAt=Date.now();addMessage("user",body,img?.preview);persist();drawHistory();const payload=c.messages.slice(-20).map(m=>({role:m.role,text:m.text}));if(img)payload[payload.length-1].image={mimeType:img.mimeType,data:img.data};promptEl.value="";promptEl.style.height="auto";pendingImage=null;$("attachmentPreview").hidden=true;$("imageInput").value="";const thinking=addMessage("model","Thinking…");thinking.querySelector(".bubble").classList.add("typing");setBusy(true);try{const res=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:payload})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Unable to get a response.");thinking.querySelector(".bubble").innerHTML=format(data.answer);thinking.querySelector(".bubble").classList.remove("typing");const actions=document.createElement("div");actions.className="message-actions";const listen=document.createElement("button");listen.type="button";listen.textContent="▶ Listen";listen.onclick=()=>speak(data.answer);actions.append(listen);thinking.append(actions);c.messages.push({role:"model",text:data.answer,at:Date.now()});c.updatedAt=Date.now();persist()}catch(err){thinking.querySelector(".bubble").textContent="Sorry — "+err.message;thinking.querySelector(".bubble").classList.remove("typing")}finally{setBusy(false);promptEl.focus();scrollDown()}});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$("micBtn").addEventListener("click",()=>{if(!SR)return toast("Voice input isn't supported here. Try a recent version of Safari or Chrome.");if(recognition){recognition.stop();recognition=null;$("micBtn").classList.remove("recording");return}recognition=new SR();recognition.lang=navigator.language||"en-US";recognition.interimResults=true;recognition.onresult=e=>{promptEl.value=Array.from(e.results).map(x=>x[0].transcript).join("");promptEl.dispatchEvent(new Event("input"))};recognition.onerror=()=>toast("Microphone permission may be needed.");recognition.onend=()=>{recognition=null;$("micBtn").classList.remove("recording")};try{recognition.start();$("micBtn").classList.add("recording")}catch{toast("Microphone is unavailable.")}});
+render();
+if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
