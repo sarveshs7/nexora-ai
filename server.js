@@ -109,8 +109,14 @@ function normalizeMessages(input) {
   return messages;
 }
 
+function getGeminiApiKey() {
+  // Render values are sometimes pasted with surrounding quotes or whitespace.
+  return String(process.env.GEMINI_API_KEY || "").trim().replace(/^(["\'])(.*)\\1$/s, "$2").trim();
+}
+
 async function handleChat(req, res) {
-  if (!process.env.GEMINI_API_KEY) {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
     return send(res, 503, { error: "NEXORA AI is not connected yet. The site owner needs to configure the AI service." });
   }
   if (isRateLimited(req)) {
@@ -125,10 +131,10 @@ async function handleChat(req, res) {
     let response;
     try {
       response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(process.env.GEMINI_API_KEY),
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
           signal: controller.signal,
           body: JSON.stringify({
             systemInstruction: {
@@ -181,7 +187,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/health") {
     return send(res, 200, {
       ok: true,
-      configured: Boolean(process.env.GEMINI_API_KEY),
+      configured: Boolean(getGeminiApiKey()),
       service: "NEXORA AI"
     });
   }
