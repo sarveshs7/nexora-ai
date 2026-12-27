@@ -10,7 +10,18 @@ const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_TEXT_CHARS = 12000;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT = 20;
+const DAILY_AI_LIMIT = Math.max(1, Number(process.env.NEXORA_DAILY_REQUEST_LIMIT || 100));
 const requests = new Map();
+let dailyCount = 0;
+let dailyCountDate = new Date().toISOString().slice(0, 10);
+
+function isDailyLimited() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== dailyCountDate) { dailyCountDate = today; dailyCount = 0; }
+  if (dailyCount >= DAILY_AI_LIMIT) return true;
+  dailyCount += 1;
+  return false;
+}
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -132,6 +143,7 @@ function getGeminiApiKey() {
   if (!apiKey) {
     return send(res, 503, { error: "NEXORA AI is not connected yet. The site owner needs to configure the AI service." });
   }
+  if (isDailyLimited()) return send(res, 429, { error: "NEXORA has reached its daily AI request limit. Please try again tomorrow." });
   if (isRateLimited(req)) {
     return send(res, 429, { error: "Too many requests. Please wait a few minutes and try again." });
   }
@@ -213,6 +225,7 @@ function normalizeBusinessProfile(input) {
 async function handleBusinessChat(req, res) {
   const apiKey = getGeminiApiKey();
   if (!apiKey) return send(res, 503, { error: "The AI service is not configured yet." });
+  if (isDailyLimited()) return send(res, 429, { error: "The assistant has reached its daily AI request limit. Please try again tomorrow." });
   if (isRateLimited(req)) return send(res, 429, { error: "Too many questions right now. Please try again later." });
   try {
     const body = await readBody(req);
