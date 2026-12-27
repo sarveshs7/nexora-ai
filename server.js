@@ -276,6 +276,10 @@ const server = http.createServer(async (req, res) => {
     return handleChat(req, res);
   }
 
+  if (req.method === "POST" && url.pathname === "/api/business-chat") {
+    return handleBusinessChat(req, res);
+  }
+
   if (req.method !== "GET" && req.method !== "HEAD") {
     return send(res, 405, { error: "Method not allowed." });
   }
