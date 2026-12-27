@@ -43,7 +43,8 @@ function exportChat(){const c=active();if(!c||!c.messages.length)return toast("T
 function newChat(){activeId=null;messagesEl.innerHTML="";welcomeEl.style.display="";pendingImage=null;$("attachmentPreview").hidden=true;$("imageInput").value="";promptEl.value="";drawHistory();promptEl.focus()}
 function closeSidebar(){$("sidebar").classList.remove("open")}
 $("newChat").addEventListener("click",newChat);
-$("exportBtn").addEventListener("click",exportChat);\n$("sendBtn").addEventListener("click",()=>{if(busy&&abortController)abortController.abort()});
+$("exportBtn").addEventListener("click",exportChat);
+$("sendBtn").addEventListener("click",()=>{if(busy&&abortController)abortController.abort()});
 $("searchBtn").addEventListener("click",()=>{webSearchEnabled=!webSearchEnabled;$("searchBtn").classList.toggle("enabled",webSearchEnabled);$("searchBtn").setAttribute("aria-pressed",String(webSearchEnabled));toast(webSearchEnabled?"Web search is on for your next messages.":"Web search is off.")});
 $("memoryBtn").addEventListener("click",()=>{const current=localStorage.getItem(MEMORY_KEY)||"";const next=window.prompt("Saved personal notes (stored only in this browser on this device):",current);if(next===null)return;try{if(next.trim())localStorage.setItem(MEMORY_KEY,next.trim().slice(0,4000));else localStorage.removeItem(MEMORY_KEY);toast(next.trim()?"Personal notes saved on this device.":"Personal notes cleared.")}catch{toast("Could not save notes on this device.")}});
 $("clearBtn").addEventListener("click",()=>{if(activeId)chats=chats.filter(c=>c.id!==activeId);persist();newChat()});
