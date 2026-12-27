@@ -112,12 +112,11 @@ function normalizeMessages(input) {
 function getGeminiApiKey() {
   // Render values are sometimes pasted with surrounding quotes or whitespace.
   let key = String(process.env.GEMINI_API_KEY || "").trim();
-  if ((key.startsWith("\\\"") && key.endsWith("\\\"")) || (key.startsWith("\\'") && key.endsWith("\\'"))) {
+  if ((key[0] === '"' && key[key.length - 1] === '"') || (key[0] === "'" && key[key.length - 1] === "'")) {
     key = key.slice(1, -1).trim();
   }
   return key;
-}
-async function handleChat(req, res) {
+}async function handleChat(req, res) {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
     return send(res, 503, { error: "NEXORA AI is not connected yet. The site owner needs to configure the AI service." });
