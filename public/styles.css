@@ -13,3 +13,5 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 
 .message-actions button{border:1px solid rgba(168,121,255,.16);border-radius:7px;margin-right:5px;padding:5px 8px}.top-actions .icon-button{width:34px;height:34px;border:1px solid var(--line);border-radius:10px}.suggestion:focus-visible,.icon-button:focus-visible,.send-btn:focus-visible{outline:2px solid #c39aff;outline-offset:3px}
+
+.file-chip{display:inline-flex;align-items:center;margin:0 0 9px;padding:7px 10px;border:1px solid #b58bff44;border-radius:8px;background:#241936;color:#e2ceff;font-size:12px;overflow-wrap:anywhere}
