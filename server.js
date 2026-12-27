@@ -143,7 +143,6 @@ function getGeminiApiKey() {
   if (!apiKey) {
     return send(res, 503, { error: "NEXORA AI is not connected yet. The site owner needs to configure the AI service." });
   }
-  if (isDailyLimited()) return send(res, 429, { error: "NEXORA has reached its daily AI request limit. Please try again tomorrow." });
   if (isRateLimited(req)) {
     return send(res, 429, { error: "Too many requests. Please wait a few minutes and try again." });
   }
@@ -151,6 +150,7 @@ function getGeminiApiKey() {
   try {
     const body = await readBody(req);
     const contents = normalizeMessages(body.messages);
+    if (isDailyLimited()) return send(res, 429, { error: "NEXORA has reached its daily AI request limit. Please try again tomorrow." });
     const memory = typeof body.memory === "string" ? body.memory.trim().slice(0, 4000) : "";
     const useSearch = body.search === true;
     const controller = new AbortController();
@@ -225,13 +225,13 @@ function normalizeBusinessProfile(input) {
 async function handleBusinessChat(req, res) {
   const apiKey = getGeminiApiKey();
   if (!apiKey) return send(res, 503, { error: "The AI service is not configured yet." });
-  if (isDailyLimited()) return send(res, 429, { error: "The assistant has reached its daily AI request limit. Please try again tomorrow." });
   if (isRateLimited(req)) return send(res, 429, { error: "Too many questions right now. Please try again later." });
   try {
     const body = await readBody(req);
     const business = normalizeBusinessProfile(body.business);
     const question = typeof body.message === "string" ? body.message.trim().slice(0, 1600) : "";
     if (!question) throw Object.assign(new Error("Please enter a question."), { status: 400 });
+    if (isDailyLimited()) return send(res, 429, { error: "The assistant has reached its daily AI request limit. Please try again tomorrow." });
     const businessContext = [
       "Business name: " + business.name,
       "Business description: " + business.description,
