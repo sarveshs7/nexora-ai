@@ -4,7 +4,7 @@
   "description": "Think beyond limits with NEXORA AI.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d0918",
-  "theme_color": "#100b20",
+  "background_color": "#f6f8ff",
+  "theme_color": "#f6f8ff",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }
