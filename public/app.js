@@ -10,17 +10,17 @@ function active(){return chats.find(c=>c.id===activeId)}
 function ensureChat(text){if(!active()){const c={id:crypto.randomUUID?.()||String(Date.now()),title:text.slice(0,38),messages:[],updatedAt:Date.now()};chats.unshift(c);activeId=c.id}return active()}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function format(s){
- const parts=String(s).split(/```([\\w-]*)\\n([\\s\\S]*?)```/g);
+ const parts=String(s).split(/\x60{3}([\w-]*)\n([\s\S]*?)\x60{3}/g);
  return parts.map((part,i)=>{
   if(i%3===2)return "<pre class=\"code-block\"><code>"+escapeHtml(part)+"</code></pre>";
   if(i%3===1)return "";
-  const lines=part.split(/\\r?\\n/);let out="",list="";
+  const lines=part.split(/\r?\n/);let out="",list="";
   const closeList=()=>{if(list){out+="</"+list+">";list=""}};
   for(const raw of lines){
    const line=raw.trimEnd();if(!line.trim()){closeList();continue}
-   const heading=line.match(/^(#{1,3})\\s+(.+)$/);
-   const bullet=line.match(/^\\s*[-*]\\s+(.+)$/);
-   const ordered=line.match(/^\\s*\\d+[.)]\\s+(.+)$/);
+   const heading=line.match(/^(#{1,3})\s+(.+)$/);
+   const bullet=line.match(/^\s*[-*]\s+(.+)$/);
+   const ordered=line.match(/^\s*\d+[.)]\s+(.+)$/);
    if(heading){closeList();const n=heading[1].length;out+="<h"+n+">"+formatInline(heading[2])+"</h"+n+">"}
    else if(bullet||ordered){const kind=bullet?"ul":"ol";if(list!==kind){closeList();list=kind;out+="<"+kind+">"}out+="<li>"+formatInline((bullet||ordered)[1])+"</li>"}
    else{closeList();out+="<p>"+formatInline(line)+"</p>"}
@@ -28,7 +28,7 @@ function format(s){
   closeList();return out;
  }).join("");
 }
-function formatInline(s){return escapeHtml(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\\*\\*(.+?)\\*\\*/g,"<strong>$1</strong>").replace(/\\*(.+?)\\*/g,"<em>$1</em>")}
+function formatInline(s){return escapeHtml(s).replace(/\x60([^\x60]+)\x60/g,"<code>$1</code>").replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>")}
 function toast(s){let n=$("toast");if(!n){n=document.createElement("div");n.id="toast";n.className="toast";document.body.append(n)}n.textContent=s;n.classList.add("visible");clearTimeout(toast.t);toast.t=setTimeout(()=>n.classList.remove("visible"),3200)}
 function scrollDown(){$("chatArea").scrollTo({top:$("chatArea").scrollHeight,behavior:"smooth"})}
 function drawHistory(){const list=$("historyList");if(!list)return;list.innerHTML="";chats.slice(0,30).forEach(c=>{const b=document.createElement("button");b.className="history-item"+(c.id===activeId?" selected":"");b.textContent=c.title||"New chat";b.addEventListener("click",()=>{activeId=c.id;render();$("historyPanel").classList.remove("expanded");$("sidebar").classList.remove("open")});list.append(b)})}
