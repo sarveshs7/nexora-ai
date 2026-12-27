@@ -6,6 +6,7 @@ const PORT = Number(process.env.PORT || 3000);
 const ROOT = path.resolve(__dirname, "public");
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_TEXT_CHARS = 12000;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT = 20;
@@ -99,6 +100,16 @@ function normalizeMessages(input) {
         throw Object.assign(new Error("Image must be 5 MB or smaller."), { status: 413 });
       }
       parts.push({ inlineData: { mimeType, data } });
+    }
+    if (item.document !== undefined) {
+      if (item.role !== "user" || !item.document || typeof item.document.data !== "string" ||
+          item.document.mimeType !== "application/pdf" || !/^[A-Za-z0-9+/]+={0,2}$/.test(item.document.data)) {
+        throw Object.assign(new Error("Invalid PDF attachment. Please choose a valid PDF."), { status: 400 });
+      }
+      if (item.document.data.length > Math.ceil(MAX_PDF_BYTES * 4 / 3) + 8) {
+        throw Object.assign(new Error("PDF must be 5 MB or smaller."), { status: 413 });
+      }
+      parts.push({ inlineData: { mimeType: "application/pdf", data: item.document.data } });
     }
     if (!parts.length) throw Object.assign(new Error("A message cannot be empty."), { status: 400 });
     return { role: item.role, parts };
