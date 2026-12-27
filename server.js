@@ -286,6 +286,7 @@ async function handleChatStream(req, res) {
       "X-Accel-Buffering": "no",
       "X-Content-Type-Options": "nosniff"
     });
+    res.on("close", () => { if (!res.writableEnded) controller.abort(); });
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -325,9 +326,11 @@ async function handleChatStream(req, res) {
       emit({ done: true, sources });
       res.end();
     } catch (error) {
-      console.error("NEXORA stream interrupted:", error.message);
-      emit({ error: error.name === "AbortError" ? "The AI took too long to respond. Please try again." : "The response was interrupted. Please try again." });
-      res.end();
+      if (!res.destroyed) {
+        console.error("NEXORA stream interrupted:", error.message);
+        emit({ error: error.name === "AbortError" ? "The AI took too long to respond. Please try again." : "The response was interrupted. Please try again." });
+        res.end();
+      }
     }
   } catch (error) {
     const status = error.status || (error.name === "AbortError" ? 504 : 500);
