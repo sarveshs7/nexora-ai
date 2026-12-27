@@ -1,6 +1,8 @@
 const $ = id => document.getElementById(id);
 const messagesEl = $("messages"), promptEl = $("prompt"), welcomeEl = $("welcome");
-const KEY = "nexora.conversations.v1";\nconst MEMORY_KEY = "nexora.personal-notes.v1";\nlet webSearchEnabled = false;
+const KEY = "nexora.conversations.v1";
+const MEMORY_KEY = "nexora.personal-notes.v1";
+let webSearchEnabled = false;
 let chats = readChats(), activeId = chats[0]?.id || null, pendingImage = null, pendingDocument = null, busy = false, recognition = null;
 function readChats(){try{const v=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(v)?v.filter(x=>x&&x.id&&Array.isArray(x.messages)):[]}catch{return[]}}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(chats.slice(0,35).map(c=>({...c,messages:c.messages.slice(-50).map(m=>({role:m.role,text:m.text,at:m.at,sources:m.sources||[]}))}))))}catch{toast("Device storage is full. Some older chats may not be saved.")}}
@@ -22,7 +24,9 @@ function exportChat(){const c=active();if(!c||!c.messages.length)return toast("T
 function newChat(){activeId=null;messagesEl.innerHTML="";welcomeEl.style.display="";pendingImage=null;$("attachmentPreview").hidden=true;$("imageInput").value="";promptEl.value="";drawHistory();promptEl.focus()}
 function closeSidebar(){$("sidebar").classList.remove("open")}
 $("newChat").addEventListener("click",newChat);
-$("exportBtn").addEventListener("click",exportChat);\n$("searchBtn").addEventListener("click",()=>{webSearchEnabled=!webSearchEnabled;$("searchBtn").classList.toggle("enabled",webSearchEnabled);$("searchBtn").setAttribute("aria-pressed",String(webSearchEnabled));toast(webSearchEnabled?"Web search is on for your next messages.":"Web search is off.")});\n$("memoryBtn").addEventListener("click",()=>{const current=localStorage.getItem(MEMORY_KEY)||"";const next=window.prompt("Saved personal notes (stored only in this browser on this device):",current);if(next===null)return;try{if(next.trim())localStorage.setItem(MEMORY_KEY,next.trim().slice(0,4000));else localStorage.removeItem(MEMORY_KEY);toast(next.trim()?"Personal notes saved on this device.":"Personal notes cleared.")}catch{toast("Could not save notes on this device.")}});
+$("exportBtn").addEventListener("click",exportChat);
+$("searchBtn").addEventListener("click",()=>{webSearchEnabled=!webSearchEnabled;$("searchBtn").classList.toggle("enabled",webSearchEnabled);$("searchBtn").setAttribute("aria-pressed",String(webSearchEnabled));toast(webSearchEnabled?"Web search is on for your next messages.":"Web search is off.")});
+$("memoryBtn").addEventListener("click",()=>{const current=localStorage.getItem(MEMORY_KEY)||"";const next=window.prompt("Saved personal notes (stored only in this browser on this device):",current);if(next===null)return;try{if(next.trim())localStorage.setItem(MEMORY_KEY,next.trim().slice(0,4000));else localStorage.removeItem(MEMORY_KEY);toast(next.trim()?"Personal notes saved on this device.":"Personal notes cleared.")}catch{toast("Could not save notes on this device.")}});
 $("clearBtn").addEventListener("click",()=>{if(activeId)chats=chats.filter(c=>c.id!==activeId);persist();newChat()});
 $("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
 $("historyNav").addEventListener("click",()=>$("historyPanel").classList.toggle("expanded"));
