@@ -1,0 +1,8 @@
+{
+  "name": "nexora-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NEXORA AI - a premium AI assistant web app",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
