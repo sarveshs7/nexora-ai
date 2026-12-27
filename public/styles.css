@@ -40,3 +40,17 @@ html,body{min-height:100%;}body{min-width:320px;-webkit-text-size-adjust:100%;}b
  .history-panel{z-index:6}
 }
 @media(max-width:380px){.suggestions{grid-template-columns:1fr}.top-actions{gap:5px}.top-actions .icon-button{width:31px;height:31px}}
+
+/* NEXORA advanced workspace controls and rich AI responses */
+.mode-picker{display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid var(--line);border-radius:9px;color:#a99fbd;font-size:10px;white-space:nowrap}
+.mode-picker select{max-width:96px;border:0;outline:0;background:transparent;color:#e9ddfb;font:11px 'DM Sans';padding:7px 0;cursor:pointer}
+.mode-picker option{background:#1a1330;color:#fff}
+.send-btn.stop{background:linear-gradient(145deg,#ff9aab,#bd4267);box-shadow:0 4px 17px #bd426755}
+.bubble p{margin:0 0 9px}.bubble p:last-child{margin-bottom:0}
+.bubble h1,.bubble h2,.bubble h3{font-family:'Space Grotesk';color:#eadbff;line-height:1.25;margin:13px 0 7px}
+.bubble h1{font-size:21px}.bubble h2{font-size:18px}.bubble h3{font-size:15px}
+.bubble ul,.bubble ol{padding-left:22px;margin:6px 0 10px}
+.bubble li{padding:2px 0}
+.bubble pre.code-block{max-width:100%;overflow:auto;padding:13px 14px;border:1px solid #a879ff2b;border-radius:11px;background:#0a0711;color:#e4d7ff;margin:10px 0;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+.bubble pre code{background:transparent;padding:0;color:inherit}
+@media(max-width:700px){.mode-picker{gap:4px;padding:0 6px}.mode-picker span{display:none}.mode-picker select{max-width:76px;font-size:10px}.composer{gap:5px}}
