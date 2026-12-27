@@ -3,7 +3,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const PORT = Number(process.env.PORT || 3000);
-const ROOT = path.join(__dirname, "public");
+const ROOT = path.resolve(__dirname, "public");
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_TEXT_CHARS = 12000;
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_LIMIT = 20;
+const requests = new Map();
+
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -11,86 +18,204 @@ const MIME = {
   ".json": "application/json; charset=utf-8",
   ".webmanifest": "application/manifest+json",
   ".svg": "image/svg+xml",
-  ".png": "image/png"
+  ".png": "image/png",
+  ".ico": "image/x-icon"
 };
 
 function send(res, status, data, type = "application/json; charset=utf-8") {
-  res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store" });
+  res.writeHead(status, {
+    "Content-Type": type,
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin"
+  });
   res.end(typeof data === "string" ? data : JSON.stringify(data));
 }
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
-    let raw = "";
+    const chunks = [];
+    let size = 0;
+    let settled = false;
     req.on("data", chunk => {
-      raw += chunk;
-      if (raw.length > 12 * 1024 * 1024) {
-        reject(new Error("Request too large"));
-        req.destroy();
+      if (settled) return;
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        settled = true;
+        reject(Object.assign(new Error("Request is too large. Please use a smaller image."), { status: 413 }));
+        req.resume();
+        return;
       }
+      chunks.push(chunk);
     });
     req.on("end", () => {
-      try { resolve(JSON.parse(raw || "{}")); } catch { reject(new Error("Invalid JSON")); }
+      if (settled) return;
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
+      } catch {
+        reject(Object.assign(new Error("Invalid request format."), { status: 400 }));
+      }
     });
-    req.on("error", reject);
+    req.on("error", error => {
+      if (!settled) reject(error);
+    });
   });
 }
 
+function isRateLimited(req) {
+  const now = Date.now();
+  const key = req.socket.remoteAddress || "unknown";
+  const entry = requests.get(key);
+  if (!entry || now - entry.start >= RATE_WINDOW_MS) {
+    requests.set(key, { start: now, count: 1 });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > RATE_LIMIT;
+}
+
+function normalizeMessages(input) {
+  if (!Array.isArray(input) || input.length === 0) {
+    throw Object.assign(new Error("Please enter a message."), { status: 400 });
+  }
+  const messages = input.slice(-20).map(item => {
+    if (!item || !["user", "model"].includes(item.role)) {
+      throw Object.assign(new Error("Invalid conversation message."), { status: 400 });
+    }
+    const text = typeof item.text === "string" ? item.text.trim().slice(0, MAX_TEXT_CHARS) : "";
+    const parts = [];
+    if (text) parts.push({ text });
+    if (item.image !== undefined) {
+      if (item.role !== "user" || !item.image || typeof item.image.data !== "string") {
+        throw Object.assign(new Error("Invalid image attachment."), { status: 400 });
+      }
+      const mimeType = item.image.mimeType;
+      const allowed = ["image/jpeg", "image/png", "image/webp"];
+      const data = item.image.data;
+      if (!allowed.includes(mimeType) || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+        throw Object.assign(new Error("Please upload a JPEG, PNG, or WebP image."), { status: 400 });
+      }
+      if (data.length > Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 8) {
+        throw Object.assign(new Error("Image must be 5 MB or smaller."), { status: 413 });
+      }
+      parts.push({ inlineData: { mimeType, data } });
+    }
+    if (!parts.length) throw Object.assign(new Error("A message cannot be empty."), { status: 400 });
+    return { role: item.role, parts };
+  });
+  if (!messages.some(message => message.role === "user")) {
+    throw Object.assign(new Error("Please send a message."), { status: 400 });
+  }
+  return messages;
+}
+
+async function handleChat(req, res) {
+  if (!process.env.GEMINI_API_KEY) {
+    return send(res, 503, { error: "NEXORA AI is not connected yet. The site owner needs to configure the AI service." });
+  }
+  if (isRateLimited(req)) {
+    return send(res, 429, { error: "Too many requests. Please wait a few minutes and try again." });
+  }
+
+  try {
+    const body = await readBody(req);
+    const contents = normalizeMessages(body.messages);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 45000);
+    let response;
+    try {
+      response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(process.env.GEMINI_API_KEY),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: "You are NEXORA AI, a helpful, thoughtful, accurate AI assistant. Be clear, friendly, and honest. If unsure, say so. Use Markdown when useful." }]
+            },
+            contents,
+            generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+          })
+        }
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const providerMessage = result.error && result.error.message;
+      console.error("Gemini API error:", response.status, providerMessage || "Unknown provider error");
+      const status = response.status === 429 ? 503 : 502;
+      return send(res, status, {
+        error: response.status === 429
+          ? "The AI service is busy right now. Please try again shortly."
+          : "NEXORA couldn't reach the AI service. Please try again in a moment."
+      });
+    }
+
+    const candidate = result.candidates && result.candidates[0];
+    const answer = candidate && candidate.content && Array.isArray(candidate.content.parts)
+      ? candidate.content.parts.map(part => part.text || "").join("\n").trim()
+      : "";
+    if (!answer) return send(res, 502, { error: "The AI returned an empty response. Please try again." });
+    return send(res, 200, { answer });
+  } catch (error) {
+    const status = error.status || (error.name === "AbortError" ? 504 : 500);
+    const message = error.name === "AbortError"
+      ? "The AI took too long to respond. Please try again."
+      : (status < 500 ? error.message : "Something went wrong. Please try again.");
+    return send(res, status, { error: message });
+  }
+}
+
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, "http://localhost");
+  let url;
+  try {
+    url = new URL(req.url, "http://localhost");
+  } catch {
+    return send(res, 400, { error: "Invalid URL." });
+  }
 
   if (req.method === "GET" && url.pathname === "/api/health") {
-    return send(res, 200, { ok: true, configured: Boolean(process.env.GEMINI_API_KEY) });
+    return send(res, 200, {
+      ok: true,
+      configured: Boolean(process.env.GEMINI_API_KEY),
+      service: "NEXORA AI"
+    });
   }
 
   if (req.method === "POST" && url.pathname === "/api/chat") {
-    if (!process.env.GEMINI_API_KEY) {
-      return send(res, 503, { error: "AI service is not configured yet. Add GEMINI_API_KEY in your hosting environment." });
-    }
-    try {
-      const body = await readBody(req);
-      const messages = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
-      if (!messages.length) return send(res, 400, { error: "Please enter a message." });
-
-      const contents = messages.map(item => {
-        const parts = [{ text: String(item.text || "").slice(0, 20000) }];
-        if (item.image && typeof item.image.data === "string") {
-          parts.push({ inlineData: { mimeType: item.image.mimeType || "image/jpeg", data: item.image.data } });
-        }
-        return { role: item.role === "model" ? "model" : "user", parts };
-      });
-
-      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(process.env.GEMINI_API_KEY), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: "You are NEXORA AI, a helpful, thoughtful, accurate AI assistant. Be clear, friendly, and honest. If unsure, say so. Use Markdown when useful." }] },
-          contents,
-          generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
-        })
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        const message = result.error && result.error.message ? result.error.message : "The AI provider returned an error.";
-        return send(res, response.status, { error: message });
-      }
-      const answer = result.candidates && result.candidates[0] && result.candidates[0].content && result.candidates[0].content.parts
-        ? result.candidates[0].content.parts.map(p => p.text || "").join("\n").trim()
-        : "";
-      if (!answer) return send(res, 502, { error: "The AI returned an empty response. Please try again." });
-      return send(res, 200, { answer });
-    } catch (error) {
-      return send(res, 500, { error: error.message || "Something went wrong." });
-    }
+    return handleChat(req, res);
   }
 
-  if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Method not allowed" });
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    return send(res, 405, { error: "Method not allowed." });
+  }
 
-  let requested = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);
-  const filePath = path.normalize(path.join(ROOT, requested));
-  if (!filePath.startsWith(ROOT)) return send(res, 403, "Forbidden", "text/plain");
-  fs.readFile(filePath, (err, data) => {
-    if (err) return send(res, 404, "Not found", "text/plain; charset=utf-8");
-    res.writeHead(200, { "Content-Type": MIME[path.extname(filePath)] || "application/octet-stream" });
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    return send(res, 400, "Invalid path.", "text/plain; charset=utf-8");
+  }
+  const requested = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+  const filePath = path.resolve(ROOT, requested);
+  const relative = path.relative(ROOT, filePath);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+    return send(res, 403, "Forbidden.", "text/plain; charset=utf-8");
+  }
+
+  fs.readFile(filePath, (error, data) => {
+    if (error) return send(res, 404, "Not found.", "text/plain; charset=utf-8");
+    res.writeHead(200, {
+      "Content-Type": MIME[path.extname(filePath)] || "application/octet-stream",
+      "Cache-Control": path.extname(filePath) === ".html" ? "no-cache" : "public, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin"
+    });
+    if (req.method === "HEAD") return res.end();
     res.end(data);
   });
 });
