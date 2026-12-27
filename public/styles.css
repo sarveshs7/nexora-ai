@@ -99,3 +99,14 @@ body{background:var(--bg);color:var(--text)}
  .topbar{background:rgba(255,255,255,.94)}
  .composer-wrap{background:linear-gradient(180deg,rgba(246,248,255,.88),var(--bg) 22%)}
 }
+
+
+/* Local conversation folders and search */
+.history-tools{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:12px}
+.history-tools input,.history-tools select{width:100%;min-width:0;border:1px solid #e1e5f0;border-radius:9px;background:#fafbff;color:#343d5c;padding:9px 10px;font:11px 'DM Sans';outline:none}
+.history-tools input:focus,.history-tools select:focus{border-color:#9a85e7}
+.history-tools button{border:1px solid #ddd5f4;border-radius:9px;background:#f3efff;color:#5c43b3;padding:9px 10px;font:600 11px 'DM Sans';text-align:left;cursor:pointer}
+.history-entry{display:flex;align-items:center;gap:5px;margin:4px 0}
+.history-entry .history-item{flex:1;min-width:0;margin:0}
+.history-folder-select{width:82px;max-width:82px;border:1px solid #e6e2f2;border-radius:7px;background:#faf9ff;color:#71658f;padding:6px 3px;font:9px 'DM Sans'}
+.history-empty{padding:10px;color:#8b92a7;font-size:11px}
