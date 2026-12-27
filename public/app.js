@@ -2,12 +2,16 @@ const $ = id => document.getElementById(id);
 const messagesEl = $("messages"), promptEl = $("prompt"), welcomeEl = $("welcome");
 const KEY = "nexora.conversations.v1";
 const MEMORY_KEY = "nexora.personal-notes.v1";
+const FOLDERS_KEY = "nexora.folders.v1";
+let folders = readFolders();
+function readFolders(){try{const v=JSON.parse(localStorage.getItem(FOLDERS_KEY)||'["General"]');return Array.isArray(v)&&v.length?v.filter(x=>typeof x==="string"&&x.trim()).slice(0,30):["General"]}catch{return["General"]}}
+function saveFolders(){try{localStorage.setItem(FOLDERS_KEY,JSON.stringify(folders))}catch{toast("Could not save folders on this device.")}}
 let webSearchEnabled = false, abortController = null;
 let chats = readChats(), activeId = chats[0]?.id || null, pendingImage = null, pendingDocument = null, busy = false, recognition = null;
 function readChats(){try{const v=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(v)?v.filter(x=>x&&x.id&&Array.isArray(x.messages)):[]}catch{return[]}}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(chats.slice(0,35).map(c=>({...c,messages:c.messages.slice(-50).map(m=>({role:m.role,text:m.text,at:m.at,sources:m.sources||[]}))}))))}catch{toast("Device storage is full. Some older chats may not be saved.")}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(chats.slice(0,35).map(c=>({...c,folder:c.folder||"General",messages:c.messages.slice(-50).map(m=>({role:m.role,text:m.text,at:m.at,sources:m.sources||[]}))}))))}catch{toast("Device storage is full. Some older chats may not be saved.")}}
 function active(){return chats.find(c=>c.id===activeId)}
-function ensureChat(text){if(!active()){const c={id:crypto.randomUUID?.()||String(Date.now()),title:text.slice(0,38),messages:[],updatedAt:Date.now()};chats.unshift(c);activeId=c.id}return active()}
+function ensureChat(text){if(!active()){const c={id:crypto.randomUUID?.()||String(Date.now()),title:text.slice(0,38),folder:$("historyFolderFilter")?.value&&$("historyFolderFilter").value!=="all"?$("historyFolderFilter").value:"General",messages:[],updatedAt:Date.now()};chats.unshift(c);activeId=c.id}return active()}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function format(s){
  const parts=String(s).split(/\x60{3}([\w-]*)\n([\s\S]*?)\x60{3}/g);
@@ -31,7 +35,23 @@ function format(s){
 function formatInline(s){return escapeHtml(s).replace(/\x60([^\x60]+)\x60/g,"<code>$1</code>").replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>")}
 function toast(s){let n=$("toast");if(!n){n=document.createElement("div");n.id="toast";n.className="toast";document.body.append(n)}n.textContent=s;n.classList.add("visible");clearTimeout(toast.t);toast.t=setTimeout(()=>n.classList.remove("visible"),3200)}
 function scrollDown(){$("chatArea").scrollTo({top:$("chatArea").scrollHeight,behavior:"smooth"})}
-function drawHistory(){const list=$("historyList");if(!list)return;list.innerHTML="";chats.slice(0,30).forEach(c=>{const b=document.createElement("button");b.className="history-item"+(c.id===activeId?" selected":"");b.textContent=c.title||"New chat";b.addEventListener("click",()=>{activeId=c.id;render();$("historyPanel").classList.remove("expanded");$("sidebar").classList.remove("open")});list.append(b)})}
+function drawHistory(){
+ const list=$("historyList");if(!list)return;
+ const filter=$("historySearch")?.value.trim().toLowerCase()||"";
+ const folderFilter=$("historyFolderFilter")?.value||"all";
+ const folderSelect=$("historyFolderFilter");
+ if(folderSelect){const current=folderSelect.value;folderSelect.innerHTML='<option value="all">All folders</option>'+folders.map(f=>'<option value="'+escapeHtml(f)+'">'+escapeHtml(f)+'</option>').join("");folderSelect.value=folders.includes(current)?current:"all"}
+ list.innerHTML="";
+ const visible=chats.slice(0,35).filter(c=>(folderFilter==="all"||(c.folder||"General")===folderFilter)&&(!filter||(c.title||"").toLowerCase().includes(filter)||(c.messages||[]).some(m=>(m.text||"").toLowerCase().includes(filter))));
+ visible.forEach(c=>{
+  const entry=document.createElement("div");entry.className="history-entry";
+  const b=document.createElement("button");b.className="history-item"+(c.id===activeId?" selected":"");b.textContent=c.title||"New chat";b.addEventListener("click",()=>{activeId=c.id;render();$("historyPanel").classList.remove("expanded");$("sidebar").classList.remove("open")});
+  const folder=document.createElement("select");folder.className="history-folder-select";folder.setAttribute("aria-label","Move chat to folder");folders.forEach(name=>{const option=document.createElement("option");option.value=name;option.textContent=name;folder.append(option)});folder.value=folders.includes(c.folder)?c.folder:"General";folder.addEventListener("change",()=>{c.folder=folder.value;persist();drawHistory()});
+  entry.append(b,folder);list.append(entry);
+ });
+ if(!visible.length){const empty=document.createElement("p");empty.className="history-empty";empty.textContent=filter?"No matching conversations.":"No conversations in this folder yet.";list.append(empty)}
+}
+
 function addMessage(role,text,imageData,documentName,sources=[]){const row=document.createElement("div");row.className="message "+(role==="user"?"user":"assistant");if(role==="user"){const b=document.createElement("div");b.className="bubble";if(imageData){const im=document.createElement("img");im.src=imageData;im.alt="Attached image";b.append(im)}if(documentName){const file=document.createElement("div");file.className="file-chip";file.textContent="▤ "+documentName;b.append(file)}const span=document.createElement("span");span.innerHTML=format(text);b.append(span);row.append(b)}else{const mark=document.createElement("div");mark.className="message-mark";mark.textContent="N";const b=document.createElement("div");b.className="bubble";b.innerHTML=format(text);row.append(mark,b);if(Array.isArray(sources)&&sources.length){const sourceBox=document.createElement("div");sourceBox.className="source-links";const label=document.createElement("span");label.textContent="Sources";sourceBox.append(label);sources.forEach(source=>{if(!source||!/^https:\/\//i.test(source.url||""))return;const link=document.createElement("a");link.href=source.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=source.title||"Open source";sourceBox.append(link)});row.append(sourceBox)}if(text&&text!=="Thinking…"){const actions=document.createElement("div");actions.className="message-actions";const listen=document.createElement("button");listen.type="button";listen.textContent="▶ Listen";listen.addEventListener("click",()=>speak(text));const copy=document.createElement("button");copy.type="button";copy.textContent="▢ Copy";copy.addEventListener("click",()=>copyText(text));actions.append(listen,copy);row.append(actions)}}messagesEl.append(row);welcomeEl.style.display="none";return row}
 function render(){messagesEl.innerHTML="";const c=active();if(!c||!c.messages.length)welcomeEl.style.display="";else{welcomeEl.style.display="none";c.messages.forEach(m=>addMessage(m.role,m.text,null,null,m.sources||[]))}drawHistory();scrollDown()}
 function setBusy(v){busy=v;$("sendBtn").disabled=false;$("sendBtn").textContent=v?"■":"↑";$("sendBtn").setAttribute("aria-label",v?"Stop generating":"Send message");$("sendBtn").classList.toggle("stop",v)}
@@ -49,7 +69,11 @@ $("searchBtn").addEventListener("click",()=>{webSearchEnabled=!webSearchEnabled;
 $("memoryBtn").addEventListener("click",()=>{const current=localStorage.getItem(MEMORY_KEY)||"";const next=window.prompt("Saved personal notes (stored only in this browser on this device):",current);if(next===null)return;try{if(next.trim())localStorage.setItem(MEMORY_KEY,next.trim().slice(0,4000));else localStorage.removeItem(MEMORY_KEY);toast(next.trim()?"Personal notes saved on this device.":"Personal notes cleared.")}catch{toast("Could not save notes on this device.")}});
 $("clearBtn").addEventListener("click",()=>{if(activeId)chats=chats.filter(c=>c.id!==activeId);persist();newChat()});
 $("menuBtn").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
-$("historyNav").addEventListener("click",()=>$("historyPanel").classList.toggle("expanded"));
+$("historyNav").addEventListener("click",()=>{$("historyPanel").classList.toggle("expanded");drawHistory()});
+$("historySearch").addEventListener("input",drawHistory);
+$("historyFolderFilter").addEventListener("change",drawHistory);
+$("addFolderBtn").addEventListener("click",()=>{const name=window.prompt("Name your new folder:");if(name===null)return;const clean=name.trim().slice(0,32);if(!clean)return;if(folders.some(x=>x.toLowerCase()===clean.toLowerCase()))return toast("That folder already exists.");if(folders.length>=30)return toast("You have reached the folder limit.");folders.push(clean);saveFolders();$("historyFolderFilter").value=clean;drawHistory();toast("Folder created on this device.")});
+
 $("closeHistory").addEventListener("click",()=>$("historyPanel").classList.remove("expanded"));
 document.querySelectorAll(".suggestion").forEach(b=>b.addEventListener("click",()=>{promptEl.value=b.dataset.prompt||"";promptEl.focus()}));
 promptEl.addEventListener("input",()=>{promptEl.style.height="auto";promptEl.style.height=Math.min(promptEl.scrollHeight,150)+"px"});
