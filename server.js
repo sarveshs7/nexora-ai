@@ -111,9 +111,12 @@ function normalizeMessages(input) {
 
 function getGeminiApiKey() {
   // Render values are sometimes pasted with surrounding quotes or whitespace.
-  return String(process.env.GEMINI_API_KEY || "").trim().replace(/^(["\'])(.*)\\1$/s, "$2").trim();
+  let key = String(process.env.GEMINI_API_KEY || "").trim();
+  if ((key.startsWith("\\\"") && key.endsWith("\\\"")) || (key.startsWith("\\'") && key.endsWith("\\'"))) {
+    key = key.slice(1, -1).trim();
+  }
+  return key;
 }
-
 async function handleChat(req, res) {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
