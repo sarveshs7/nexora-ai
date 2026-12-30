@@ -1,36 +1,36 @@
 # NEXORA AI
 
-**NEXORA AI — By Sarvesh** is a premium dark-purple AI assistant web app designed for desktop and mobile.
+**NEXORA AI — By Sarvesh** is a responsive AI assistant and an early business-chatbot pilot.
 
-## Features in this version
-- Responsive chat interface with a premium purple theme
-- Gemini 2.5 Flash text responses through a server-side API proxy
-- Image attachment and image understanding
-- Browser speech-to-text where supported
+## Personal assistant
+- Responsive chat interface for desktop and mobile
+- Server-side Gemini API proxy; API key stays in the hosting environment
+- Text conversations and image/PDF attachments passed to the configured Gemini model
+- Optional Google Search grounding and source links when returned by Gemini
+- Local chat history and personal notes stored in the current browser
+- Browser speech recognition where supported, plus speech playback
 - Installable Progressive Web App shell
-- Server-side API key handling (the key is never placed in frontend code)
+
+## NEXORA Business Studio (pilot)
+- Create a business profile with a name, description, FAQs and public contact details
+- Preview a customer-facing assistant
+- Generate an iframe snippet that can be embedded on a business website
+- Business questions are answered using the supplied business information; the assistant is instructed not to invent missing details
+
+## Important pilot limitations
+- Business profiles are stored in the owner's browser and encoded into the public widget URL. Anyone with that URL can read the business information. Only enter information intended for customers.
+- This is not yet a multi-tenant SaaS: no business login, cloud profile storage, roles, admin console, analytics, subscription billing or payment processing.
+- The business-chat endpoint has basic IP-based rate limiting, but production use needs stronger abuse controls, monitoring and per-customer usage limits.
+- Do not put customer records, private student information, passwords, payment details or other sensitive information into business FAQs.
+- Before charging customers, add durable database storage, authentication, tenant isolation, privacy/retention controls, support processes and tested billing.
+- Free hosting may sleep while idle; the first request after inactivity can be slower.
+- AI responses depend on the configured Gemini model and available API quota.
 
 ## Run locally
 1. Install Node.js 18 or later.
-2. Set the environment variable `GEMINI_API_KEY` to your Google AI Studio API key.
-3. Run `npm start`.
+2. Set `GEMINI_API_KEY` in your environment.
+3. Run `npm install` and `npm start`.
 4. Open `http://localhost:3000`.
+5. Run `npm test` for JavaScript syntax checks.
 
-Do not commit your real API key. The `.env.example` file is only a template; this project does not load .env automatically. Set environment variables in your shell or hosting dashboard.
-
-## Deploy on Render
-1. Create a new **Web Service** and connect this GitHub repository.
-2. Use **Node** as the runtime, `npm install` as the build command, and `npm start` as the start command.
-3. Add `GEMINI_API_KEY` as a private environment variable in the Render dashboard.
-4. Deploy and open the URL Render gives you.
-
-A `render.yaml` blueprint is included as a starting point. The API key must be entered privately in the hosting dashboard.
-
-## Current limitations
-- AI replies require a valid Gemini API key and a running deployed Node server.
-- Voice input depends on browser speech-recognition support.
-- No voice output, PDF/document extraction, or live web-search grounding yet.
-- Chat history is currently kept only in the active browser session.
-- Offline caching covers the app shell; AI requests require internet access.
-
-**Deployment is not complete until the service is deployed and the private API key is configured.**
+Never commit a real API key. Set it privately in your hosting dashboard.

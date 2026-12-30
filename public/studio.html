@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f8ff"><meta name="description" content="Create a NEXORA AI assistant for your business.">
+<title>NEXORA Studio — Business Assistant</title><link rel="stylesheet" href="/studio.css?v=20261227-bright2">
+</head>
+<body>
+<header class="bar"><a class="brand" href="/"><span class="mark">N</span><span>NEXORA <em>STUDIO</em><small>BUSINESS ASSISTANT BUILDER</small></span></a><a class="back" href="/">← Back to chat</a></header>
+<main class="wrap">
+<section class="intro"><p class="eyebrow">YOUR BUSINESS, ALWAYS READY TO HELP</p><h1>Build your <span>business assistant.</span></h1><p>Give NEXORA your approved business information, preview the assistant, and create an embed snippet for your website.</p></section>
+<div class="layout">
+<section class="panel">
+<div class="panel-head"><span class="step">01</span><div><h2>Business information</h2><p>Use information you are comfortable making public to customers.</p></div></div>
+<form id="businessForm">
+<label>Business name<input id="businessName" maxlength="100" placeholder="e.g. Bright Future Tuition Centre" required></label>
+<label>What does your business do?<textarea id="businessDescription" maxlength="1200" rows="3" placeholder="Describe your classes, products or services..." required></textarea></label>
+<label>FAQs, fees, timings and other approved details<textarea id="businessFaq" maxlength="3500" rows="7" placeholder="Q: What classes do you offer?&#10;A: We offer classes for grades 6–10.&#10;&#10;Q: What are your timings?&#10;A: Monday to Saturday, 4 PM to 7 PM."></textarea><small>Do not include private customer data, passwords or payment details.</small></label>
+<label>Public contact details (optional)<input id="businessContact" maxlength="160" placeholder="Phone, email or public website"></label>
+<div class="actions"><button class="primary" type="submit">Save and preview assistant</button><button class="secondary" id="resetBtn" type="button">Clear</button></div>
+<p class="notice" id="status" role="status">Your draft is saved in this browser only. It is not uploaded as a business account.</p>
+</form>
+</section>
+<section class="panel preview-panel">
+<div class="panel-head"><span class="step">02</span><div><h2>Live preview</h2><p>Try a customer question before sharing it.</p></div></div>
+<div class="preview"><iframe id="previewFrame" title="Business assistant preview" src="/widget.html" loading="lazy"></iframe></div>
+<div class="embed-head"><span class="step">03</span><div><h2>Website embed</h2><p>Copy this iframe snippet into your website builder.</p></div></div>
+<textarea id="embedCode" class="code" rows="4" readonly placeholder="Save business information to generate your embed code."></textarea>
+<div class="actions"><button id="copyBtn" class="primary" type="button" disabled>Copy embed code</button><button id="openBtn" class="secondary" type="button" disabled>Open share preview</button></div>
+<p class="notice">Pilot version: settings stay in this browser and are included in the public embed URL. Anyone with the embed URL can view the business information. Customer accounts, shared cloud storage, analytics and billing are not included yet.</p>
+</section>
+</div>
+</main><script src="/studio.js"></script></body></html>

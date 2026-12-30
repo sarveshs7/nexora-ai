@@ -2,7 +2,12 @@
   "name": "nexora-ai",
   "version": "1.0.0",
   "private": true,
-  "description": "NEXORA AI - a premium AI assistant web app",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" }
+  "description": "NEXORA AI assistant and business chatbot pilot",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --check server.js && node --check public/app.js && node --check public/studio.js && node --check public/widget.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }
