@@ -38,3 +38,29 @@ body{background:#fff;color:#202123;font-family:ui-sans-serif,system-ui,-apple-sy
  .history-panel{background:#fff}
 }
 @media(max-width:380px){.suggestions{grid-template-columns:1fr}}
+
+
+/* NEXORA bright colour refresh */
+:root{--purple:#2878ff;--pink:#8b5cf6}
+.brand-mark,.mini-mark{background:linear-gradient(135deg,#31b8ff 0%,#4778ff 52%,#8b5cf6 100%);color:#fff;box-shadow:0 5px 20px #438cff35}
+.top-brand em{color:#397bfa}
+.nav-item.active{background:linear-gradient(100deg,#e8f3ff,#f1edff);color:#2869df}
+.new-chat{border:1px solid #c9ddff;background:linear-gradient(100deg,#edf7ff,#f3efff);color:#285fbd}
+.new-chat:hover{background:linear-gradient(100deg,#dff1ff,#eae3ff)}
+.orb{background:radial-gradient(circle at 30% 25%,#a8edff 0%,#55b9ff 35%,#5677ff 68%,#a16bff 100%);box-shadow:0 12px 34px #5798ff38;transform:rotate(-5deg)}
+.orb-core{background:#ffffff20;border-color:#ffffffa0;color:#fff;transform:rotate(5deg)}
+.welcome h1 span{background:linear-gradient(90deg,#239fe9,#416bff 55%,#9360ed);background-clip:text;-webkit-background-clip:text;color:transparent}
+.eyebrow{color:#397be9}
+.suggestion{background:linear-gradient(135deg,#fff 0%,#f5faff 100%);border-color:#dceaff}
+.suggestion:nth-child(2n){background:linear-gradient(135deg,#fff 0%,#f8f5ff 100%)}
+.suggestion:hover{background:linear-gradient(110deg,#edf7ff,#f2edff);border-color:#a9caff}
+.suggestion b{color:#4785ed}
+.message-mark{background:linear-gradient(135deg,#369ef5,#7659ed);color:#fff}
+.user .bubble{background:linear-gradient(135deg,#e9f5ff,#f0edff);color:#202b43;border:1px solid #d9e7ff}
+.send-btn{background:linear-gradient(135deg,#29aaf2,#426fff 60%,#865eea);box-shadow:0 5px 16px #4b85f044}
+.send-btn:hover{filter:brightness(1.06);background:linear-gradient(135deg,#159ce9,#355ff0 60%,#7950dc)}
+.composer:focus-within{border-color:#8bb8ff;box-shadow:0 0 0 3px #6da5ff1c}
+.attach-btn{color:#397be9}
+.search-toggle.enabled{background:#eaf4ff;border-color:#bdd8ff;color:#2869df}
+.status i,.online-dot{background:#36bb86}
+@media(max-width:700px){.orb{transform:rotate(-5deg)}.orb-core{transform:rotate(5deg)}}
